@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MSP Monthly Billing Calculator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f4f8; color: #1a202c; min-height: 100vh;
+    }
+
+    header {
+      background: #1a365d; color: white;
+      padding: 18px 32px; display: flex; align-items: center; gap: 14px;
+    }
+    header h1 { font-size: 1.35rem; font-weight: 700; }
+    header p  { font-size: 0.82rem; opacity: 0.72; margin-top: 2px; }
+
+    main { max-width: 1160px; margin: 0 auto; padding: 24px 20px; }
+
+    /* ── Step badge ── */
+    .step-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 24px; border-radius: 50%;
+      background: #2b6cb0; color: white; font-size: 0.75rem; font-weight: 800;
+      flex-shrink: 0;
+    }
+    .step-badge.done { background: #276749; }
+
+    /* ── Cards ── */
+    .card {
+      background: white; border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 22px 24px; margin-bottom: 18px;
+    }
+    .card h2 {
+      font-size: 0.95rem; font-weight: 700; color: #2d3748;
+      margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+    }
+
+    /* ── Upload zone ── */
+    .upload-zone {
+      border: 2px dashed #bee3f8; border-radius: 8px; padding: 36px 20px;
+      text-align: center; cursor: pointer; transition: all .2s; background: #ebf8ff;
+    }
+    .upload-zone:hover, .upload-zone.drag-over { border-color: #3182ce; background: #dbeafe; }
+    .upload-zone input[type="file"] { display: none; }
+    .upload-zone .upload-icon { font-size: 2.2rem; margin-bottom: 8px; }
+    .upload-zone p { color: #4a5568; font-size: 0.875rem; }
+    .upload-zone strong { color: #2b6cb0; }
+    .file-name { margin-top: 8px; font-size: 0.82rem; color: #2d3748; font-weight: 600; }
+
+    /* ── Controls row ── */
+    .controls { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; margin-top: 18px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.75rem; font-weight: 700; color: #4a5568; text-transform: uppercase; letter-spacing: .04em; }
+    .field select, .field input[type="number"] {
+      padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 6px;
+      font-size: 0.875rem; background: white; color: #1a202c; cursor: pointer;
+    }
+    .field select:focus, .field input:focus { outline: 2px solid #3182ce; border-color: transparent; }
+
+    /* ── Buttons ── */
+    .btn { padding: 9px 20px; border: none; border-radius: 6px; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background .15s; }
+    .btn-primary  { background: #2b6cb0; color: white; }
+    .btn-primary:hover  { background: #2c5282; }
+    .btn-primary:disabled { background: #a0aec0; cursor: not-allowed; }
+    .btn-export   { background: #276749; color: white; }
+    .btn-export:hover   { background: #22543d; }
+    .btn-link { background: none; border: none; color: #3182ce; font-size: 0.8rem; cursor: pointer; padding: 0 4px; text-decoration: underline; }
+    .btn-link:hover { color: #2c5282; }
+
+    /* ── Info note ── */
+    .info-note {
+      font-size: 0.78rem; color: #718096; margin-top: 10px;
+      padding: 8px 12px; background: #f7fafc; border-radius: 6px; border-left: 3px solid #90cdf4;
+    }
+
+    /* ── Tenant selection grid ── */
+    #tenantSelCard { display: none; }
+    .sel-toolbar {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      padding: 10px 14px; background: #f7fafc; border-radius: 6px;
+      border: 1px solid #e2e8f0; margin-bottom: 14px;
+    }
+    .sel-toolbar label { font-size: 0.875rem; font-weight: 600; color: #2d3748; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .sel-count { font-size: 0.8rem; color: #718096; margin-left: auto; }
+
+    .tenant-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 8px;
+    }
+    .tenant-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px; border-radius: 6px; border: 1.5px solid #e2e8f0;
+      cursor: pointer; transition: all .15s; user-select: none;
+    }
+    .tenant-item:hover { border-color: #90cdf4; background: #ebf8ff; }
+    .tenant-item.selected { border-color: #2b6cb0; background: #ebf8ff; }
+    .tenant-item input[type="checkbox"] { width: 15px; height: 15px; accent-color: #2b6cb0; cursor: pointer; flex-shrink: 0; }
+    .tenant-item span { font-size: 0.82rem; color: #2d3748; font-weight: 500; line-height: 1.3; }
+
+    /* ── Stats ── */
+    .stats { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+    .stat-box {
+      background: white; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      padding: 16px 20px; flex: 1; min-width: 150px;
+    }
+    .stat-box .label { font-size: 0.72rem; font-weight: 700; color: #718096; text-transform: uppercase; letter-spacing: .06em; }
+    .stat-box .value { font-size: 1.8rem; font-weight: 800; color: #1a365d; margin-top: 4px; line-height: 1; }
+    .stat-box .sub   { font-size: 0.75rem; color: #718096; margin-top: 4px; }
+
+    /* ── Table ── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    thead tr { background: #f7fafc; }
+    th {
+      padding: 9px 12px; text-align: left; font-size: 0.72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .05em; color: #4a5568;
+      border-bottom: 2px solid #e2e8f0; white-space: nowrap;
+      cursor: pointer; user-select: none;
+    }
+    th:hover { background: #edf2f7; }
+    th .sa { display: inline-block; margin-left: 3px; opacity: 0.35; font-size: 0.7rem; }
+    th.sorted .sa { opacity: 1; }
+    td { padding: 9px 12px; border-bottom: 1px solid #f0f4f8; color: #2d3748; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f7fafc; }
+
+    tr.not-msp td { color: #a0aec0; }
+    tr.not-msp:hover td { background: #fafafa; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.7rem; font-weight: 700;
+    }
+    .badge-blue   { background: #bee3f8; color: #2c5282; }
+    .badge-green  { background: #c6f6d5; color: #22543d; }
+    .badge-gray   { background: #edf2f7; color: #718096; }
+    .badge-orange { background: #feebc8; color: #744210; }
+
+    .total-row td { font-weight: 700; background: #ebf8ff; border-top: 2px solid #3182ce; }
+
+    /* formula cell */
+    .formula { font-size: 0.72rem; color: #718096; font-family: monospace; }
+
+    /* ── Error ── */
+    /* ── Email card ── */
+    #emailCard { display: none; border: 1.5px solid #e9d8fd; }
+    #emailCard h2 { margin-bottom: 12px; }
+
+    .email-status {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 14px;
+    }
+    .email-status.ok  { background: #f0fff4; border: 1px solid #9ae6b4; color: #276749; }
+    .email-status.err { background: #fff5f5; border: 1px solid #fc8181; color: #c53030; }
+    .email-status.warn{ background: #fffbeb; border: 1px solid #fbd38d; color: #744210; }
+    .email-status .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .dot-green  { background: #38a169; }
+    .dot-red    { background: #e53e3e; }
+    .dot-yellow { background: #d69e2e; }
+
+    .email-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .email-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 14px; border-radius: 7px; border: 1.5px solid #e2e8f0;
+      transition: border-color .15s;
+    }
+    .email-item:hover { border-color: #9f7aea; background: #faf5ff; }
+    .email-item .ei-meta { flex: 1; min-width: 0; }
+    .email-item .ei-subject { font-size: 0.85rem; font-weight: 600; color: #2d3748; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .email-item .ei-from   { font-size: 0.75rem; color: #718096; margin-top: 1px; }
+    .email-item .ei-date   { font-size: 0.75rem; color: #a0aec0; white-space: nowrap; }
+    .email-spin { display: inline-block; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .divider {
+      display: flex; align-items: center; gap: 12px; margin: 18px 0;
+      color: #a0aec0; font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+    }
+    .divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid #e2e8f0; }
+
+    /* ── Email settings form ── */
+    .cfg-panel {
+      margin-top: 16px; padding-top: 16px; border-top: 1px solid #e9d8fd;
+    }
+    .cfg-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;
+    }
+    @media (max-width: 600px) { .cfg-grid { grid-template-columns: 1fr; } }
+    .cfg-field { display: flex; flex-direction: column; gap: 4px; }
+    .cfg-field label { font-size: 0.72rem; font-weight: 700; color: #4a5568; text-transform: uppercase; letter-spacing: .04em; }
+    .cfg-field input, .cfg-field select {
+      padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 6px;
+      font-size: 0.875rem; color: #1a202c; background: white; width: 100%;
+    }
+    .cfg-field input:focus, .cfg-field select:focus { outline: 2px solid #9f7aea; border-color: transparent; }
+    .cfg-field .hint { font-size: 0.7rem; color: #a0aec0; margin-top: 2px; }
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 36px; }
+    .pw-toggle {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; cursor: pointer; color: #a0aec0; font-size: 0.85rem; padding: 2px;
+    }
+    .pw-toggle:hover { color: #6b46c1; }
+    .cfg-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+    .cfg-msg { font-size: 0.82rem; padding: 6px 12px; border-radius: 6px; }
+    .cfg-msg.ok  { background: #f0fff4; color: #276749; border: 1px solid #9ae6b4; }
+    .cfg-msg.err { background: #fff5f5; color: #c53030; border: 1px solid #fc8181; }
+    .provider-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .pill {
+      padding: 4px 12px; border-radius: 999px; border: 1.5px solid #e2e8f0;
+      font-size: 0.78rem; font-weight: 600; cursor: pointer; background: white; color: #4a5568;
+      transition: all .15s;
+    }
+    .pill:hover, .pill.active { border-color: #9f7aea; background: #faf5ff; color: #6b46c1; }
+    .adv-toggle { font-size: 0.78rem; color: #9f7aea; cursor: pointer; background: none; border: none; padding: 0; margin-bottom: 10px; text-decoration: underline; }
+    .adv-grid { display: none; }
+    .adv-grid.open { display: grid; }
+
+    .error-msg {
+      background: #fff5f5; border: 1px solid #fc8181; color: #c53030;
+      padding: 10px 14px; border-radius: 6px; font-size: 0.875rem; margin-top: 10px;
+    }
+
+    #results { display: none; }
+    .empty-state { text-align: center; padding: 56px 20px; color: #a0aec0; }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+    .empty-state p { font-size: 0.875rem; }
+
+    .tbl-header-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
+    <rect width="36" height="36" rx="8" fill="white" fill-opacity="0.15"/>
+    <path d="M8 26V14l10-6 10 6v12H8z" stroke="white" stroke-width="1.8" fill="none"/>
+    <path d="M14 26v-6h8v6" stroke="white" stroke-width="1.8" fill="none"/>
+    <path d="M18 8v4M8 14l10 6 10-6" stroke="white" stroke-width="1.4" stroke-opacity=".6"/>
+  </svg>
+  <div>
+    <h1>MSP Monthly Billing Calculator</h1>
+    <p>Upload report &rarr; select MSP tenants &rarr; configure month &rarr; calculate &rarr; export</p>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── EMAIL: Fetch from inbox ── -->
+  <div class="card" id="emailCard">
+    <h2 style="justify-content:space-between;">
+      <span style="display:flex;align-items:center;gap:8px;">
+        <svg width="17" height="17" fill="none" stroke="#6b46c1" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+          <polyline points="22,6 12,13 2,6"/>
+        </svg>
+        Email Integration
+      </span>
+      <button class="btn-link" id="cfgToggleBtn" onclick="toggleCfgPanel()" style="font-size:0.8rem;color:#9f7aea;">
+        ⚙ Configure
+      </button>
+    </h2>
+
+    <div id="emailStatusBar"></div>
+
+    <!-- ── Settings panel ── -->
+    <div class="cfg-panel" id="cfgPanel" style="display:none;">
+
+      <div class="provider-pills">
+        <span style="font-size:0.78rem;color:#718096;align-self:center;margin-right:4px;">Provider:</span>
+        <button class="pill" onclick="setProvider('gmail')">Gmail</button>
+        <button class="pill" onclick="setProvider('outlook')">Outlook / Office 365</button>
+        <button class="pill" onclick="setProvider('yahoo')">Yahoo</button>
+        <button class="pill" onclick="setProvider('custom')">Custom</button>
+      </div>
+
+      <div class="cfg-grid">
+        <div class="cfg-field">
+          <label>Email Address</label>
+          <input type="email" id="cfgUser" placeholder="you@gmail.com" />
+        </div>
+        <div class="cfg-field">
+          <label>Password / App Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="cfgPass" placeholder="••••••••••••" />
+            <button class="pw-toggle" onclick="togglePw()" title="Show/hide">👁</button>
+          </div>
+          <span class="hint" id="cfgPassHint">For Gmail use an App Password — <a href="https://myaccount.google.com/apppasswords" target="_blank" style="color:#9f7aea;">generate one here</a></span>
+        </div>
+        <div class="cfg-field">
+          <label>IMAP Host</label>
+          <input type="text" id="cfgHost" placeholder="imap.gmail.com" />
+        </div>
+        <div class="cfg-field">
+          <label>Port</label>
+          <input type="number" id="cfgPort" value="993" style="width:100px;" />
+        </div>
+      </div>
+
+      <button class="adv-toggle" onclick="toggleAdv()">▸ Advanced options</button>
+      <div class="cfg-grid adv-grid" id="advGrid">
+        <div class="cfg-field">
+          <label>Mailbox / Folder</label>
+          <input type="text" id="cfgMailbox" value="INBOX" />
+        </div>
+        <div class="cfg-field">
+          <label>Subject Filter <span style="font-weight:400;">(optional)</span></label>
+          <input type="text" id="cfgSubject" placeholder="tenant-users-report" />
+          <span class="hint">Only show emails matching this subject keyword</span>
+        </div>
+        <div class="cfg-field">
+          <label>Days Back to Search</label>
+          <input type="number" id="cfgDaysBack" value="60" min="1" max="365" />
+        </div>
+      </div>
+
+      <div class="cfg-actions">
+        <button class="btn btn-primary" style="background:#6b46c1;" onclick="saveEmailConfig()">Save Configuration</button>
+        <button class="btn" style="background:#f7fafc;color:#4a5568;border:1px solid #e2e8f0;" onclick="testEmailConnection()">Test Connection</button>
+        <span id="cfgMsg"></span>
+      </div>
+    </div>
+
+    <!-- ── Fetch panel ── -->
+    <div id="emailActions" style="display:none;margin-top:4px;">
+      <button class="btn btn-primary" style="background:#6b46c1;" onclick="loadEmailList()" id="fetchEmailsBtn">
+        Load Emails
+      </button>
+      <span id="emailSpinner" style="display:none;margin-left:10px;color:#6b46c1;">
+        <span class="email-spin">⟳</span> Connecting…
+      </span>
+    </div>
+
+    <div id="emailList" style="display:none;">
+      <div class="email-list" id="emailItems"></div>
+    </div>
+    <div id="emailError"></div>
+  </div>
+
+  <div class="divider" id="orDivider" style="display:none;">or upload a file</div>
+
+  <!-- ── STEP 1: Upload ── -->
+  <div class="card">
+    <h2><span class="step-badge" id="badge1">1</span> Upload Tenant User Report</h2>
+
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+      <input type="file" id="fileInput" accept=".csv" />
+      <div class="upload-icon">📄</div>
+      <p>Click to upload or <strong>drag &amp; drop</strong> your CSV file</p>
+      <p style="margin-top:5px;font-size:0.78rem;color:#718096;">Required columns: Tenant Name, Active Days</p>
+      <div class="file-name" id="fileName"></div>
+    </div>
+    <div id="uploadError"></div>
+  </div>
+
+  <!-- ── STEP 2: Select MSP Tenants ── -->
+  <div class="card" id="tenantSelCard">
+    <h2><span class="step-badge" id="badge2">2</span> Select MSP Active Tenants</h2>
+
+    <div class="sel-toolbar">
+      <label>
+        <input type="checkbox" id="selectAllCb" onchange="toggleSelectAll(this.checked)" />
+        Select All
+      </label>
+      <button class="btn-link" onclick="selectNone()">Deselect All</button>
+      <span class="sel-count" id="selCount">0 of 0 selected</span>
+    </div>
+
+    <div class="tenant-grid" id="tenantGrid"></div>
+
+    <div class="info-note" style="margin-top:12px;">
+      Only checked tenants will be included in the <strong>MSP Total</strong> row and summary stats.
+      Unchecked tenants are still shown in the table for reference.
+    </div>
+  </div>
+
+  <!-- ── STEP 3: Configure & Calculate ── -->
+  <div class="card" id="configCard" style="display:none;">
+    <h2><span class="step-badge" id="badge3">3</span> Configure Billing Period &amp; Calculate</h2>
+
+    <div class="controls">
+      <div class="field">
+        <label>Billing Month</label>
+        <select id="monthSelect"></select>
+      </div>
+      <div class="field">
+        <label>Year</label>
+        <input type="number" id="yearInput" min="2020" max="2035" style="width:88px;" />
+      </div>
+      <div class="field">
+        <label>Days in Month</label>
+        <input type="number" id="daysInput" min="1" max="31" style="width:78px;" />
+      </div>
+      <div class="field">
+        <label style="visibility:hidden">.</label>
+        <button class="btn btn-primary" id="calcBtn" onclick="calculate()" disabled>Calculate</button>
+      </div>
+    </div>
+
+    <div class="info-note">
+      <strong>Formula:</strong> Avg users per tenant =
+      <strong>SUM(Active Days for all users in tenant) &divide; Days in Month</strong>.
+      &nbsp;Example: 10 users × 28 active days each &divide; 28 days = <strong>10.00</strong> avg users.
+    </div>
+  </div>
+
+  <!-- ── Results ── -->
+  <div id="results">
+    <div class="stats" id="statsRow"></div>
+
+    <div class="card">
+      <div class="tbl-header-row">
+        <h2 style="margin-bottom:0;">
+          <svg width="16" height="16" fill="none" stroke="#2b6cb0" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <path d="M3 9h18M3 15h18M9 3v18"/>
+          </svg>
+          Billing Summary by Tenant
+        </h2>
+        <button class="btn btn-export" onclick="exportCSV()">&#8659; Export Billing CSV</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th onclick="sortTable('tenant')"       id="th-tenant">Tenant Name <span class="sa">&#8597;</span></th>
+              <th onclick="sortTable('userCount')"    id="th-userCount">User Rows <span class="sa">&#8597;</span></th>
+              <th onclick="sortTable('sumEnterprise')" id="th-sumEnterprise">Enterprise Days <span class="sa">&#8597;</span></th>
+              <th onclick="sortTable('sumStarter')"   id="th-sumStarter">Starter Days <span class="sa">&#8597;</span></th>
+              <th onclick="sortTable('sumAll')"       id="th-sumAll">Total Days <span class="sa">&#8597;</span></th>
+              <th onclick="sortTable('enterpriseAvg')" id="th-enterpriseAvg">Ent. Avg <span class="sa">&#8597;</span></th>
+              <th onclick="sortTable('starterAvg')"   id="th-starterAvg">Starter Avg <span class="sa">&#8597;</span></th>
+              <th onclick="sortTable('avgUsers')"     id="th-avgUsers">Total Avg Users <span class="sa">&#8597;</span></th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="resultBody"></tbody>
+        </table>
+      </div>
+
+      <div class="info-note" style="margin-top:12px;">
+        <strong>Avg Users</strong> = Total Days &divide; Days in Month.
+        &nbsp;<strong>Enterprise Days</strong> and <strong>Starter Days</strong> are the sums of active days per user type.
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty-state" id="emptyState">
+    <div class="icon">📊</div>
+    <p>Upload a CSV to get started</p>
+  </div>
+
+</main>
+
+<script>
+  // ── State ─────────────────────────────────────────────────────────────────
+  let parsedRows = [];
+  let tableData  = [];
+  let mspSelected = new Set();
+  let sortKey = 'tenant';
+  let sortDir = 1;
+
+  // ── Init date controls ────────────────────────────────────────────────────
+  (function() {
+    const months = ["January","February","March","April","May","June",
+                    "July","August","September","October","November","December"];
+    const sel = document.getElementById('monthSelect');
+    months.forEach((m, i) => {
+      const o = document.createElement('option');
+      o.value = i + 1; o.textContent = m; sel.appendChild(o);
+    });
+    const now = new Date();
+    const pm = now.getMonth() === 0 ? 11 : now.getMonth() - 1;
+    const py = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+    sel.value = pm + 1;
+    document.getElementById('yearInput').value = py;
+    updateDays();
+    sel.addEventListener('change', updateDays);
+    document.getElementById('yearInput').addEventListener('input', updateDays);
+  })();
+
+  function updateDays() {
+    const m = parseInt(document.getElementById('monthSelect').value);
+    const y = parseInt(document.getElementById('yearInput').value);
+    if (!isNaN(m) && !isNaN(y)) {
+      document.getElementById('daysInput').value = new Date(y, m, 0).getDate();
+    }
+  }
+
+  // ── Drag & drop ───────────────────────────────────────────────────────────
+  const zone = document.getElementById('uploadZone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+  document.getElementById('fileInput').addEventListener('change', e => {
+    if (e.target.files[0]) handleFile(e.target.files[0]);
+  });
+
+  // ── File handling ─────────────────────────────────────────────────────────
+  function handleFile(file) {
+    if (!file.name.toLowerCase().endsWith('.csv')) { showError('Please upload a .csv file.'); return; }
+    document.getElementById('fileName').textContent = '📎 ' + file.name;
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        parsedRows = parseCSV(e.target.result);
+        clearError();
+        buildTenantSelector();
+        document.getElementById('tenantSelCard').style.display = 'block';
+        document.getElementById('configCard').style.display = 'block';
+        document.getElementById('calcBtn').disabled = false;
+        document.getElementById('badge1').classList.add('done');
+        document.getElementById('emptyState').style.display = 'none';
+      } catch(err) { showError('Could not parse CSV: ' + err.message); }
+    };
+    reader.readAsText(file);
+  }
+
+  // ── CSV parser ────────────────────────────────────────────────────────────
+  function parseCSV(text) {
+    const lines = text.trim().split(/\r?\n/);
+    if (lines.length < 2) throw new Error('File is empty or has no data rows.');
+    const headers = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/"/g,''));
+    const tidx = findCol(headers, ['tenant name','tenant']);
+    const didx = findCol(headers, ['active days','activedays','days']);
+    const tyidx = findCol(headers, ['type']);
+    if (tidx  === -1) throw new Error('Column "Tenant Name" not found.');
+    if (didx  === -1) throw new Error('Column "Active Days" not found.');
+    const rows = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cols = splitLine(lines[i]);
+      if (cols.length < 2) continue;
+      const tenant = (cols[tidx] || '').trim().replace(/"/g,'');
+      const activeDays = parseFloat((cols[didx] || '0').replace(/"/g,'')) || 0;
+      const type = tyidx !== -1 ? (cols[tyidx] || '').trim().replace(/"/g,'').toUpperCase() : 'ENTERPRISE';
+      if (!tenant) continue;
+      rows.push({ tenant, activeDays, type });
+    }
+    if (!rows.length) throw new Error('No data rows found.');
+    return rows;
+  }
+
+  function findCol(headers, candidates) {
+    for (const c of candidates) { const i = headers.indexOf(c); if (i !== -1) return i; }
+    return -1;
+  }
+
+  function splitLine(line) {
+    const r = []; let cur = '', inQ = false;
+    for (const ch of line) {
+      if (ch === '"') inQ = !inQ;
+      else if (ch === ',' && !inQ) { r.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    r.push(cur); return r;
+  }
+
+  // ── Tenant selector ───────────────────────────────────────────────────────
+  function buildTenantSelector() {
+    const tenants = [...new Set(parsedRows.map(r => r.tenant))].sort();
+    mspSelected = new Set(tenants); // default: all selected
+
+    const grid = document.getElementById('tenantGrid');
+    grid.innerHTML = tenants.map(t => {
+      const id = 'cb_' + CSS.escape(t);
+      return `
+        <label class="tenant-item selected" id="item_${CSS.escape(t)}" onclick="event.preventDefault(); toggleTenant('${escAttr(t)}', !mspSelected.has('${escAttr(t)}'))">
+          <input type="checkbox" id="${id}" checked onchange="toggleTenant('${escAttr(t)}', this.checked)" onclick="event.stopPropagation()" />
+          <span>${escHtml(t)}</span>
+        </label>`;
+    }).join('');
+
+    updateSelCount();
+    document.getElementById('selectAllCb').checked = true;
+    document.getElementById('selectAllCb').indeterminate = false;
+  }
+
+  function toggleTenant(tenant, checked) {
+    if (checked) mspSelected.add(tenant);
+    else mspSelected.delete(tenant);
+    // update item style
+    const item = document.getElementById('item_' + CSS.escape(tenant));
+    const cb   = document.querySelector(`#item_${CSS.escape(tenant)} input`);
+    if (item) item.className = 'tenant-item' + (checked ? ' selected' : '');
+    if (cb)   cb.checked = checked;
+    updateSelectAllState();
+    updateSelCount();
+    if (tableData.length) { renderStats(); renderTable(); }
+  }
+
+  function toggleSelectAll(checked) {
+    const tenants = [...new Set(parsedRows.map(r => r.tenant))];
+    mspSelected = checked ? new Set(tenants) : new Set();
+    tenants.forEach(t => {
+      const item = document.getElementById('item_' + CSS.escape(t));
+      const cb   = document.querySelector(`#item_${CSS.escape(t)} input`);
+      if (item) item.className = 'tenant-item' + (checked ? ' selected' : '');
+      if (cb)   cb.checked = checked;
+    });
+    document.getElementById('selectAllCb').indeterminate = false;
+    updateSelCount();
+    if (tableData.length) { renderStats(); renderTable(); }
+  }
+
+  function selectNone() {
+    document.getElementById('selectAllCb').checked = false;
+    toggleSelectAll(false);
+  }
+
+  function updateSelectAllState() {
+    const total = document.querySelectorAll('.tenant-item').length;
+    const cb = document.getElementById('selectAllCb');
+    if (mspSelected.size === 0)     { cb.checked = false; cb.indeterminate = false; }
+    else if (mspSelected.size === total) { cb.checked = true;  cb.indeterminate = false; }
+    else                             { cb.checked = false; cb.indeterminate = true;  }
+  }
+
+  function updateSelCount() {
+    const total = document.querySelectorAll('.tenant-item').length;
+    document.getElementById('selCount').textContent = `${mspSelected.size} of ${total} tenants selected as MSP`;
+  }
+
+  // ── Calculation ───────────────────────────────────────────────────────────
+  function calculate() {
+    const daysInMonth = parseInt(document.getElementById('daysInput').value);
+    if (!daysInMonth || daysInMonth < 1) { showError('Invalid days in month.'); return; }
+    clearError();
+
+    const tenantMap = {};
+    for (const row of parsedRows) {
+      if (!tenantMap[row.tenant]) tenantMap[row.tenant] = { enterprise: 0, starter: 0, all: 0, userCount: 0 };
+      tenantMap[row.tenant].all += row.activeDays;
+      tenantMap[row.tenant].userCount++;
+      if (row.type === 'STARTER') tenantMap[row.tenant].starter += row.activeDays;
+      else                        tenantMap[row.tenant].enterprise += row.activeDays;
+    }
+
+    tableData = Object.entries(tenantMap).map(([tenant, d]) => ({
+      tenant,
+      userCount:    d.userCount,
+      sumAll:       d.all,
+      sumEnterprise: d.enterprise,
+      sumStarter:   d.starter,
+      avgUsers:      d.all / daysInMonth,
+      enterpriseAvg: d.enterprise / daysInMonth,
+      starterAvg:    d.starter / daysInMonth,
+    }));
+
+    document.getElementById('badge3').classList.add('done');
+    renderStats();
+    renderTable();
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ── Render stats ──────────────────────────────────────────────────────────
+  function renderStats() {
+    const days  = parseInt(document.getElementById('daysInput').value);
+    const msp   = tableData.filter(t => mspSelected.has(t.tenant));
+    const sumEnt = msp.reduce((a, t) => a + t.sumEnterprise, 0);
+    const sumSta = msp.reduce((a, t) => a + t.sumStarter,    0);
+    const total  = (sumEnt + sumSta) / days;
+    const ent    = sumEnt / days;
+    const sta    = sumSta / days;
+    const mon   = document.getElementById('monthSelect').options[document.getElementById('monthSelect').selectedIndex].text;
+    const yr    = document.getElementById('yearInput').value;
+
+    document.getElementById('statsRow').innerHTML = `
+      <div class="stat-box">
+        <div class="label">Billing Period</div>
+        <div class="value" style="font-size:1.2rem">${mon} ${yr}</div>
+        <div class="sub">${days} days in month</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">MSP Tenants</div>
+        <div class="value">${mspSelected.size}<span style="font-size:1rem;color:#718096;font-weight:500"> / ${tableData.length}</span></div>
+        <div class="sub">selected as MSP active</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">MSP Total Avg Users</div>
+        <div class="value">${fmt(total)}</div>
+        <div class="sub">all types · selected tenants</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">Enterprise Avg</div>
+        <div class="value" style="color:#2b6cb0">${fmt(ent)}</div>
+        <div class="sub">enterprise users · selected</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">Starter Avg</div>
+        <div class="value" style="color:#276749">${fmt(sta)}</div>
+        <div class="sub">starter users · selected</div>
+      </div>`;
+  }
+
+  // ── Render table ──────────────────────────────────────────────────────────
+  function renderTable() {
+    const days = parseInt(document.getElementById('daysInput').value);
+    const sorted = [...tableData].sort((a, b) => {
+      const va = a[sortKey], vb = b[sortKey];
+      return typeof va === 'string' ? sortDir * va.localeCompare(vb) : sortDir * (va - vb);
+    });
+
+    const msp = tableData.filter(t => mspSelected.has(t.tenant));
+    const totSumEnt = msp.reduce((a, t) => a + t.sumEnterprise, 0);
+    const totSumSta = msp.reduce((a, t) => a + t.sumStarter,    0);
+    const totUsers  = msp.reduce((a, t) => a + t.userCount,     0);
+    const totEnt    = totSumEnt / days;
+    const totSta    = totSumSta / days;
+    const totAvg    = (totSumEnt + totSumSta) / days;
+
+    document.getElementById('resultBody').innerHTML =
+      sorted.map(row => {
+        const isMsp    = mspSelected.has(row.tenant);
+        const avgEnt   = row.sumEnterprise / days;
+        const avgSta   = row.sumStarter    / days;
+        const avgTotal = (row.sumEnterprise + row.sumStarter) / days;
+        return `<tr class="${isMsp ? '' : 'not-msp'}">
+          <td><strong>${escHtml(row.tenant)}</strong></td>
+          <td>${row.userCount}</td>
+          <td>${row.sumEnterprise} <span class="formula">days</span></td>
+          <td>${row.sumStarter} <span class="formula">days</span></td>
+          <td><strong>${row.sumEnterprise + row.sumStarter}</strong> <span class="formula">÷ ${days}</span></td>
+          <td><span class="badge badge-blue">${fmt(avgEnt)}</span></td>
+          <td><span class="badge badge-green">${fmt(avgSta)}</span></td>
+          <td><strong>${fmt(avgTotal)}</strong></td>
+          <td>${isMsp
+            ? '<span class="badge badge-blue">MSP</span>'
+            : '<span class="badge badge-gray">Not MSP</span>'}</td>
+        </tr>`;
+      }).join('') +
+      `<tr class="total-row">
+        <td>MSP TOTAL <span style="font-weight:400;font-size:0.72rem;color:#4a5568">(${mspSelected.size} tenants)</span></td>
+        <td>${totUsers}</td>
+        <td>${totSumEnt} <span class="formula">days</span></td>
+        <td>${totSumSta} <span class="formula">days</span></td>
+        <td><strong>${totSumEnt + totSumSta}</strong> <span class="formula">÷ ${days}</span></td>
+        <td><span class="badge badge-blue">${fmt(totEnt)}</span></td>
+        <td><span class="badge badge-green">${fmt(totSta)}</span></td>
+        <td><strong>${fmt(totAvg)}</strong></td>
+        <td></td>
+      </tr>`;
+  }
+
+  // ── Sort ──────────────────────────────────────────────────────────────────
+  function sortTable(key) {
+    if (sortKey === key) sortDir = -sortDir; else { sortKey = key; sortDir = 1; }
+    document.querySelectorAll('th').forEach(t => t.classList.remove('sorted'));
+    const th = document.getElementById('th-' + key);
+    if (th) { th.classList.add('sorted'); th.querySelector('.sa').textContent = sortDir === 1 ? '↑' : '↓'; }
+    renderTable();
+  }
+
+  // ── Export ────────────────────────────────────────────────────────────────
+  function exportCSV() {
+    const mon  = document.getElementById('monthSelect').options[document.getElementById('monthSelect').selectedIndex].text;
+    const yr   = document.getElementById('yearInput').value;
+    const days = document.getElementById('daysInput').value;
+    const msp  = tableData.filter(t => mspSelected.has(t.tenant));
+    const totSumEnt = msp.reduce((a, t) => a + t.sumEnterprise, 0);
+    const totSumSta = msp.reduce((a, t) => a + t.sumStarter,    0);
+    const totUsers  = msp.reduce((a, t) => a + t.userCount,     0);
+    const totEnt    = totSumEnt / days;
+    const totSta    = totSumSta / days;
+    const totAvg    = (totSumEnt + totSumSta) / days;
+
+    const sorted = [...tableData].sort((a, b) => a.tenant.localeCompare(b.tenant));
+    const lines = [
+      `MSP Billing Report - ${mon} ${yr} (${days} days)`,
+      `MSP Tenants: ${mspSelected.size} of ${tableData.length} selected`,
+      '',
+      'MSP Active,Tenant Name,User Rows,Enterprise Days,Starter Days,Total Active Days,Enterprise Avg Users,Starter Avg Users,Total Avg Users',
+      ...sorted.map(r =>
+        `${mspSelected.has(r.tenant)?'Yes':'No'},"${r.tenant}",${r.userCount},${r.sumEnterprise},${r.sumStarter},${r.sumEnterprise+r.sumStarter},${fmt(r.sumEnterprise/days)},${fmt(r.sumStarter/days)},${fmt((r.sumEnterprise+r.sumStarter)/days)}`
+      ),
+      `,"MSP TOTAL (${mspSelected.size} tenants)",${totUsers},${totSumEnt},${totSumSta},${totSumEnt+totSumSta},${fmt(totEnt)},${fmt(totSta)},${fmt(totAvg)}`,
+    ];
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url;
+    a.download = `msp-billing-${yr}-${String(document.getElementById('monthSelect').value).padStart(2,'0')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ── Email integration ─────────────────────────────────────────────────────
+  const PROVIDERS = {
+    gmail:   { host: 'imap.gmail.com',              port: 993, hint: 'For Gmail use an App Password — <a href="https://myaccount.google.com/apppasswords" target="_blank" style="color:#9f7aea;">generate one here</a>' },
+    outlook: { host: 'outlook.office365.com',       port: 993, hint: 'Use your regular Outlook password or App Password if MFA is enabled.' },
+    yahoo:   { host: 'imap.mail.yahoo.com',         port: 993, hint: 'Use a Yahoo App Password — enable it in Yahoo Account Security settings.' },
+    custom:  { host: '',                            port: 993, hint: 'Enter your IMAP server details manually.' },
+  };
+
+  (async function initEmail() {
+    try {
+      const r = await fetch('/api/email/config', { signal: AbortSignal.timeout(2000) });
+      if (!r.ok) return;
+      const cfg = await r.json();
+      document.getElementById('emailCard').style.display = 'block';
+      document.getElementById('orDivider').style.display = 'flex';
+      renderEmailStatus(cfg);
+      if (!cfg.configured) openCfgPanel();
+    } catch {
+      // not running via server — email section stays hidden
+    }
+  })();
+
+  function renderEmailStatus(cfg) {
+    const bar = document.getElementById('emailStatusBar');
+    if (cfg.configured) {
+      bar.innerHTML = `
+        <div class="email-status ok">
+          <span class="dot dot-green"></span>
+          <span>Connected as <strong>${escHtml(cfg.user)}</strong> &nbsp;·&nbsp; ${escHtml(cfg.host)}
+          &nbsp;·&nbsp; last ${cfg.daysBack} days
+          ${cfg.subjectFilter ? `&nbsp;·&nbsp; filter: <em>${escHtml(cfg.subjectFilter)}</em>` : ''}</span>
+        </div>`;
+      document.getElementById('emailActions').style.display = 'block';
+      document.getElementById('cfgToggleBtn').textContent   = '⚙ Configure';
+      // Pre-fill form with current values
+      document.getElementById('cfgHost').value     = cfg.host     || '';
+      document.getElementById('cfgUser').value     = cfg.user     || '';
+      document.getElementById('cfgMailbox').value  = cfg.mailbox  || 'INBOX';
+      document.getElementById('cfgSubject').value  = cfg.subjectFilter || '';
+      document.getElementById('cfgDaysBack').value = cfg.daysBack || 60;
+    } else {
+      bar.innerHTML = `
+        <div class="email-status warn">
+          <span class="dot dot-yellow"></span>
+          Email not configured — fill in the form below to connect your inbox.
+        </div>`;
+      document.getElementById('emailActions').style.display = 'none';
+    }
+  }
+
+  function toggleCfgPanel() {
+    const p = document.getElementById('cfgPanel');
+    p.style.display = p.style.display === 'none' ? 'block' : 'none';
+  }
+  function openCfgPanel() {
+    document.getElementById('cfgPanel').style.display = 'block';
+  }
+
+  function setProvider(key) {
+    const p = PROVIDERS[key];
+    document.getElementById('cfgHost').value = p.host;
+    document.getElementById('cfgPort').value = p.port;
+    document.getElementById('cfgPassHint').innerHTML = p.hint;
+    document.querySelectorAll('.pill').forEach(el => el.classList.remove('active'));
+    event.target.classList.add('active');
+  }
+
+  function toggleAdv() {
+    const g = document.getElementById('advGrid');
+    const open = g.classList.toggle('open');
+    event.target.textContent = (open ? '▾' : '▸') + ' Advanced options';
+  }
+
+  function togglePw() {
+    const f = document.getElementById('cfgPass');
+    f.type = f.type === 'password' ? 'text' : 'password';
+  }
+
+  async function saveEmailConfig() {
+    const payload = buildCfgPayload();
+    if (!payload) return;
+    setCfgMsg('Saving…', '');
+    try {
+      const r = await fetch('/api/email/config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      setCfgMsg('✓ Saved successfully', 'ok');
+      renderEmailStatus({ configured: true, user: payload.user, host: payload.host,
+        daysBack: payload.daysBack, subjectFilter: payload.subject, mailbox: payload.mailbox });
+      setTimeout(() => document.getElementById('cfgPanel').style.display = 'none', 1200);
+    } catch (e) { setCfgMsg('✗ ' + e.message, 'err'); }
+  }
+
+  async function testEmailConnection() {
+    const payload = buildCfgPayload();
+    if (!payload) return;
+    setCfgMsg('Testing connection…', '');
+    try {
+      const r = await fetch('/api/email/test', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      setCfgMsg(`✓ Connected! ${d.messages} messages in ${d.mailbox}`, 'ok');
+    } catch (e) { setCfgMsg('✗ ' + e.message, 'err'); }
+  }
+
+  function buildCfgPayload() {
+    const host = document.getElementById('cfgHost').value.trim();
+    const user = document.getElementById('cfgUser').value.trim();
+    const pass = document.getElementById('cfgPass').value;
+    if (!host) { setCfgMsg('✗ IMAP host is required', 'err'); return null; }
+    if (!user) { setCfgMsg('✗ Email address is required', 'err'); return null; }
+    if (!pass) { setCfgMsg('✗ Password is required', 'err'); return null; }
+    return {
+      host, user, pass,
+      port:     parseInt(document.getElementById('cfgPort').value) || 993,
+      mailbox:  document.getElementById('cfgMailbox').value.trim()  || 'INBOX',
+      subject:  document.getElementById('cfgSubject').value.trim(),
+      daysBack: parseInt(document.getElementById('cfgDaysBack').value) || 60,
+    };
+  }
+
+  function setCfgMsg(text, type) {
+    const el = document.getElementById('cfgMsg');
+    el.textContent = text;
+    el.className   = 'cfg-msg' + (type ? ' ' + type : '');
+  }
+
+  async function loadEmailList() {
+    document.getElementById('fetchEmailsBtn').disabled = true;
+    document.getElementById('emailSpinner').style.display = 'inline';
+    document.getElementById('emailList').style.display = 'none';
+    document.getElementById('emailError').innerHTML = '';
+
+    try {
+      const r = await fetch('/api/email/list');
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'Failed to fetch emails');
+
+      const list = document.getElementById('emailItems');
+      if (!data.emails.length) {
+        list.innerHTML = '<p style="color:#718096;font-size:0.85rem;padding:8px 0;">No emails with CSV attachments found in the configured mailbox/timeframe.</p>';
+      } else {
+        list.innerHTML = data.emails.map(e => {
+          const d = new Date(e.date);
+          const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+          return `
+            <div class="email-item">
+              <div class="ei-meta">
+                <div class="ei-subject">${escHtml(e.subject)}</div>
+                <div class="ei-from">From: ${escHtml(e.from)}</div>
+              </div>
+              <div class="ei-date">${dateStr}</div>
+              <button class="btn btn-primary" style="background:#6b46c1;white-space:nowrap;flex-shrink:0;"
+                onclick="loadEmailCsv(${e.uid}, this)">Use this CSV</button>
+            </div>`;
+        }).join('');
+      }
+
+      document.getElementById('emailList').style.display = 'block';
+    } catch (err) {
+      document.getElementById('emailError').innerHTML =
+        `<div class="error-msg">${err.message}</div>`;
+    } finally {
+      document.getElementById('fetchEmailsBtn').disabled = false;
+      document.getElementById('emailSpinner').style.display = 'none';
+    }
+  }
+
+  async function loadEmailCsv(uid, btn) {
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⟳ Loading…';
+    document.getElementById('emailError').innerHTML = '';
+
+    try {
+      const r    = await fetch(`/api/email/csv/${uid}`);
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'Failed to fetch CSV');
+
+      parsedRows = parseCSV(data.csv);
+      clearError();
+      document.getElementById('fileName').textContent = '📧 ' + data.filename;
+      buildTenantSelector();
+      document.getElementById('tenantSelCard').style.display = 'block';
+      document.getElementById('configCard').style.display = 'block';
+      document.getElementById('calcBtn').disabled = false;
+      document.getElementById('badge1').classList.add('done');
+      document.getElementById('emptyState').style.display = 'none';
+      // scroll to tenant selection
+      document.getElementById('tenantSelCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      document.getElementById('emailError').innerHTML =
+        `<div class="error-msg">${err.message}</div>`;
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function fmt(n)     { return Number(n).toFixed(2); }
+  function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function escAttr(s) { return s.replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
+  function showError(m) { document.getElementById('uploadError').innerHTML = `<div class="error-msg">${m}</div>`; }
+  function clearError() { document.getElementById('uploadError').innerHTML = ''; }
+</script>
+</body>
+</html>

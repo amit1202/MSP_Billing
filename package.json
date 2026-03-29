@@ -1,0 +1,16 @@
+{
+  "name": "msp-billing-calculator",
+  "version": "1.0.0",
+  "description": "MSP Monthly Billing Calculator — calculates prorated average users per tenant from CSV reports",
+  "type": "module",
+  "scripts": {
+    "start": "node billing-server.js",
+    "billing": "node billing-server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^5.2.1",
+    "imapflow": "^1.2.18",
+    "mailparser": "^3.9.6"
+  }
+}
